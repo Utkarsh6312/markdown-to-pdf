@@ -56,6 +56,8 @@ $$
 const els = {
   fileInput: document.querySelector("#fileInput"),
   openFileButton: document.querySelector("#openFileButton"),
+  documentImageInput: document.querySelector("#documentImageInput"),
+  insertImageButton: document.querySelector("#insertImageButton"),
   sampleButton: document.querySelector("#sampleButton"),
   markdownInput: document.querySelector("#markdownInput"),
   filenameInput: document.querySelector("#filenameInput"),
@@ -78,6 +80,9 @@ const els = {
   showBordersCheckbox: document.querySelector("#showBordersCheckbox"),
   // New feature elements
   layoutSelect: document.querySelector("#layoutSelect"),
+  compressedColumnSettings: document.querySelector("#compressedColumnSettings"),
+  compressedColumnsSelect: document.querySelector("#compressedColumnsSelect"),
+  compressedColumnGapInput: document.querySelector("#compressedColumnGapInput"),
   codeThemeSelect: document.querySelector("#codeThemeSelect"),
   tocCheckbox: document.querySelector("#tocCheckbox"),
   coverPageCheckbox: document.querySelector("#coverPageCheckbox"),
@@ -188,6 +193,8 @@ function autoSave() {
       markdown: els.markdownInput.value,
       filename: els.filenameInput.value,
       layout: els.layoutSelect?.value,
+      compressedColumns: els.compressedColumnsSelect.value,
+      compressedColumnGap: els.compressedColumnGapInput.value,
       margin: els.marginSelect?.value,
       customMargin: els.customMarginInput?.value,
       fontSize: els.fontSizeSelect?.value,
@@ -221,6 +228,8 @@ function restoreSave() {
     if (d.markdown) els.markdownInput.value = d.markdown;
     if (d.filename) els.filenameInput.value = d.filename;
     if (d.layout && els.layoutSelect) els.layoutSelect.value = d.layout;
+    if (d.compressedColumns) els.compressedColumnsSelect.value = d.compressedColumns;
+    if (d.compressedColumnGap != null) els.compressedColumnGapInput.value = d.compressedColumnGap;
     if (d.margin && els.marginSelect) els.marginSelect.value = d.margin;
     if (d.customMargin && els.customMarginInput) els.customMarginInput.value = d.customMargin;
     if (d.fontSize && els.fontSizeSelect) els.fontSizeSelect.value = d.fontSize;
@@ -408,7 +417,7 @@ function applyWatermark(doc) {
 function applyLayout(doc) {
   // Remove all existing layout classes
   const layouts = [
-    "layout-default", "layout-split-page", "layout-article", "layout-letter",
+    "layout-default", "layout-compressed", "layout-split-page", "layout-article", "layout-letter",
     "layout-resume", "layout-resume-modern", "layout-resume-minimal", "layout-resume-tech", "layout-resume-dev", "layout-academic", "layout-report",
     "layout-memo", "layout-api-doc", "layout-readme",
     "layout-slides", "layout-newsletter", "layout-magazine"
@@ -691,6 +700,31 @@ async function loadFile(file) {
   renderMarkdown();
 }
 
+function insertDocumentImage(file) {
+  const reader = new FileReader();
+  reader.addEventListener("load", () => {
+    const editor = els.markdownInput;
+    const source = editor.value;
+    const sourceLowerCase = source.toLowerCase();
+    let number = 1;
+    while (sourceLowerCase.includes(`[diagram-${number}]`)) number++;
+
+    const before = source.slice(0, editor.selectionEnd);
+    const after = source.slice(editor.selectionEnd);
+    const image = `\n\n![Diagram ${number}][diagram-${number}]\n\n`;
+    editor.value = `${before}${image}${after}\n\n[diagram-${number}]: ${reader.result}\n`;
+    editor.focus();
+    const caret = before.length + image.length;
+    editor.setSelectionRange(caret, caret);
+    renderMarkdown();
+    const previewImage = Array.from(els.previewDocument.querySelectorAll("img"))
+      .find(img => img.getAttribute("src") === reader.result);
+    previewImage?.decode().then(updateCopyButtons, updateCopyButtons);
+  });
+  reader.addEventListener("error", () => { els.statusPill.textContent = "Image could not be read"; });
+  reader.readAsDataURL(file);
+}
+
 // ── Export PDF ───────────────────────────────────────────────────────
 async function exportPdf() {
   const filename = safeFilename(els.filenameInput.value);
@@ -722,13 +756,22 @@ function applySettings() {
 
   // Layout template
   applyLayout(doc);
+  const isCompressed = doc.classList.contains("layout-compressed");
+  const compressedColumns = Number(els.compressedColumnsSelect.value) || 1;
+  const compressedColumnGap = els.compressedColumnGapInput.valueAsNumber;
+  els.compressedColumnSettings.hidden = !isCompressed;
+  doc.classList.toggle("compressed-multicolumn", isCompressed && compressedColumns > 1);
+  doc.style.setProperty("--compressed-columns", compressedColumns);
+  doc.style.setProperty("--compressed-column-gap",
+    Number.isFinite(compressedColumnGap) && compressedColumnGap >= 0 ? `${compressedColumnGap}mm` : "6mm");
 
   // Margin
   if (els.marginSelect) {
+    const defaultMargin = isCompressed ? "10mm" : "20mm";
     const rawMargin = els.marginSelect.value === "custom" ? els.customMarginInput.value :
       (els.marginSelect.value === "narrow" ? "10mm" :
-       els.marginSelect.value === "wide" ? "30mm" : "20mm");
-    const formattedMargin = formatCSSValue(rawMargin, "mm") || "20mm";
+       els.marginSelect.value === "wide" ? "30mm" : defaultMargin);
+    const formattedMargin = formatCSSValue(rawMargin, "mm") || defaultMargin;
     doc.style.setProperty("--custom-print-margin", formattedMargin);
 
     let pageStyle = document.getElementById("dynamic-page-style");
@@ -785,27 +828,28 @@ function applySettings() {
   // Font size
   if (els.fontSizeSelect) {
     const isResume = doc.className.includes("layout-resume");
+    const defaultFontSize = isResume ? "11pt" : isCompressed ? "13px" : "var(--preview-font-size-normal)";
+    const smallFontSize = isResume ? "9.5pt" : isCompressed ? "12px" : "var(--preview-font-size-small)";
     const rawFontSize = els.fontSizeSelect.value === "custom" ? els.customFontSizeInput.value :
-      (els.fontSizeSelect.value === "small" ? (isResume ? "9.5pt" : "13px") :
+      (els.fontSizeSelect.value === "small" ? smallFontSize :
        els.fontSizeSelect.value === "large" ? (isResume ? "12.5pt" : "18px") :
-       (isResume ? "11pt" : "15px"));
+       defaultFontSize);
     const defaultUnit = isResume ? "pt" : "px";
-    doc.style.setProperty("--custom-font-size", formatCSSValue(rawFontSize, defaultUnit) || (isResume ? "11pt" : "15px"));
+    const fontSize = formatCSSValue(rawFontSize, defaultUnit);
+    doc.style.setProperty("--custom-font-size", CSS.supports("font-size", fontSize) ? fontSize : defaultFontSize);
   }
 
   // Line height
   if (els.lineHeightSelect) {
+    const defaultLineHeight = isCompressed ? "1.25" : "1.7";
     const rawLineHeight = els.lineHeightSelect.value === "custom" ? els.customLineHeightInput.value :
-      (els.lineHeightSelect.value === "compact" ? "1.4" :
-       els.lineHeightSelect.value === "relaxed" ? "2.0" : "1.7");
-    let finalLineHeight = rawLineHeight.trim();
-    if (/^[\d.]+$/.test(finalLineHeight)) {
-      let multiplier = parseFloat(finalLineHeight);
-      if (isNaN(multiplier) || multiplier < 1.1) multiplier = 1.1;
-      const fontSize = parseFloat(window.getComputedStyle(doc).fontSize) || 15;
-      finalLineHeight = (multiplier * fontSize) + "px";
+      (els.lineHeightSelect.value === "compact" ? (isCompressed ? "1.1" : "1.4") :
+       els.lineHeightSelect.value === "relaxed" ? "2.0" : defaultLineHeight);
+    let lineHeight = rawLineHeight.trim();
+    if (/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(lineHeight)) {
+      lineHeight = String(Math.max(1.1, Number(lineHeight)));
     }
-    doc.style.setProperty("--custom-line-height", finalLineHeight || "25.5px");
+    doc.style.setProperty("--custom-line-height", CSS.supports("line-height", lineHeight) ? lineHeight : defaultLineHeight);
   }
 
   // Code theme
@@ -904,6 +948,8 @@ function boot() {
   // Bind all settings controls
   const settingsControls = [
     [els.layoutSelect, "change"],
+    [els.compressedColumnsSelect, "change"],
+    [els.compressedColumnGapInput, "input"],
     [els.marginSelect, "change"],
     [els.customMarginInput, "input"],
     [els.paddingSelect, "change"],
@@ -931,6 +977,13 @@ function boot() {
   els.markdownInput.addEventListener("input", () => {
     renderMarkdown();
   });
+  els.markdownInput.addEventListener("paste", event => {
+    const imageTypes = els.documentImageInput.accept.split(",");
+    const image = Array.from(event.clipboardData?.files || []).find(file => imageTypes.includes(file.type));
+    if (!image) return;
+    event.preventDefault();
+    insertDocumentImage(image);
+  });
   els.filenameInput.addEventListener("input", () => {
     els.filenameInput.value = safeFilename(els.filenameInput.value);
     scheduleAutoSave();
@@ -939,6 +992,12 @@ function boot() {
   els.fileInput.addEventListener("change", (event) => {
     const [file] = event.target.files;
     if (file) loadFile(file);
+  });
+  els.insertImageButton.addEventListener("click", () => els.documentImageInput.click());
+  els.documentImageInput.addEventListener("change", () => {
+    const [image] = els.documentImageInput.files;
+    if (image) insertDocumentImage(image);
+    els.documentImageInput.value = "";
   });
   els.sampleButton.addEventListener("click", () => {
     els.markdownInput.value = sampleMarkdown;

@@ -62,6 +62,8 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
               Upload .md
             </button>
+            <button id="insertImageButton" class="ghost-button pill-button" type="button">Insert image</button>
+            <input id="documentImageInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
             <button id="sampleButton" class="ghost-button pill-button" type="button">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
               Load sample
@@ -154,7 +156,7 @@
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="setting-chevron"><polyline points="9 18 15 12 9 6"></polyline></svg>
               <select id="layoutSelect" class="invisible-select">
                 <optgroup label="General">
-                  <option value="default">Default</option><option value="split-page">Split Page</option><option value="article">Article</option><option value="letter">Letter</option>
+                  <option value="default">Default</option><option value="compressed">Compressed</option><option value="split-page">Split Page</option><option value="article">Article</option><option value="letter">Letter</option>
                 </optgroup>
                 <optgroup label="Professional">
                   <option value="resume">Resume (Classic)</option><option value="resume-modern">Resume (Modern)</option><option value="resume-minimal">Resume (Minimal)</option><option value="resume-tech">Resume (Tech)</option><option value="resume-dev">Resume (Dev/Compact)</option><option value="academic">Academic</option><option value="report">Report</option><option value="memo">Memo</option>
@@ -166,6 +168,22 @@
                   <option value="newsletter">Newsletter</option><option value="magazine">Magazine</option>
                 </optgroup>
               </select>
+            </div>
+
+            <div id="compressedColumnSettings" hidden>
+              <div class="setting-card col">
+                <label class="setting-title" for="compressedColumnsSelect">Columns</label>
+                <select id="compressedColumnsSelect" class="styled-input">
+                  <option value="1">1 column</option>
+                  <option value="2">2 columns</option>
+                  <option value="3">3 columns</option>
+                  <option value="4">4 columns</option>
+                  <option value="5">5 columns</option>
+                  <option value="6">6 columns</option>
+                </select>
+                <label class="setting-title" for="compressedColumnGapInput">Column gap (mm)</label>
+                <input id="compressedColumnGapInput" class="styled-input" type="number" min="0" step="any" value="6">
+              </div>
             </div>
 
             <!-- Print Margin -->
